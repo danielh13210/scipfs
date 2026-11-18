@@ -75,7 +75,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Define the query string exactly as before
         let raw_query = format!(r#"
             query TheCreationDate {{
-            page(url: "http://scp-wiki.wikidot.com/{}") {{
+            page(url: "{}") {{
                 wikidotInfo {{
                 createdAt
                 title
