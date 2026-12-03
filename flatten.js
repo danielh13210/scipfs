@@ -5,6 +5,9 @@ function filter_modules(html){
     const license_matcher=/\[\[include (?::[^\]]*:)component:license-box.*\]\].*?\[\[include (?::[^\]]*:)component:license-box-end\]\]/g;
     html=html.replaceAll(license_matcher,""); // immersivity requires removing this - copyright still belongs to the authors!
 
+    const css_matcher=/\[\[[ \t]*module[ \t]+(?i:CSS)[ \t]*\]\].*?\[\[\/module\]\]/g;
+    html=html.replaceAll(css_matcher,"");
+
     const block_regex=/\[\[(.*?)\]\]/g;
     const result = html.replace(block_regex, (_, module_text) => {
         if(module_text.startsWith("include")){
