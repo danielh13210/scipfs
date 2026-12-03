@@ -129,11 +129,11 @@ class SCPDatabaseFilesystem(Operations):
     def release(self, _, fh):
         del oft[fh]
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        print(f"Usage: {sys.argv[0]} <mountpoint>")
+    if len(sys.argv) != 3:
+        print(f"Usage: {sys.argv[0]} <mountpoint> <source_name>")
         sys.exit(1)
 
     mountpoint = sys.argv[1]
     redis_addr=os.environ['REDIS_URI']
     redis_conn=redis.Redis.from_url(redis_addr)
-    FUSE(SCPDatabaseFilesystem(redis_conn), mountpoint, nothreads=False, foreground=True, allow_other=True, direct_io=True)
+    FUSE(SCPDatabaseFilesystem(redis_conn), mountpoint, nothreads=False, foreground=True, allow_other=True, direct_io=True, fsname=sys.argv[2], subtype="scp_foundation")
