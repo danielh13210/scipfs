@@ -3,3 +3,4 @@ __pycache__/
 scp-cleanfetch/target/
 node_modules/
 db/
+.vscode/
