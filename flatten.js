@@ -54,6 +54,30 @@ function parseDocument(element) {
         return elements.join(spacing);
     }
 
+    function count_nesting(element) {
+        let count=0;
+        while(element.parentElement!=null){
+            element=element.parentElement;
+            if(element.tagName.toLowerCase()=="ol"||element.tagName.toLowerCase()=="ul") {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    function count_list_elements(element) {
+        let countBefore = 0;
+        let prev = element.previousElementSibling;
+
+        while (prev !== null) {
+            if (prev.tagName === "LI") {
+                countBefore++;
+            }
+            prev = prev.previousElementSibling;
+        }
+        return countBefore + 1;
+    }
+
     function flatten_node(element,level){
         if(element.tagName){
             var tagName=element.tagName.toLowerCase();
@@ -88,11 +112,20 @@ function parseDocument(element) {
         } else if (element.nodeType==1 && (tagName=="ol"||tagName=="ul")){
             return process_container(element,level,"\n\n");
         } else if (element.nodeType==1 && tagName=="li"){
+            let indentation=(count_nesting(element)-1)*2;
+            let processed_text=process_container(element,level,"\n");
+            let lines=processed_text.split("\n");
+            processed_text=lines.map((line,index)=>(index>0)?'  '+line:line).join('\n');
+            let result;
             if(element.parentElement.tagName.toLowerCase()=="ol"){
-                return element.getAttribute("data-id")+". "+process_container(element,level,"\n");
+                let number=count_list_elements(element);
+                result=number+". "+processed_text;
             } else {
-                return "* "+process_container(element,level,"\n");
+                result="* "+processed_text;
             }
+            lines=result.split("\n");
+            result=lines.map((line)=>' '.repeat(indentation)+line).join("\n");
+            return result;
         } else if (element.nodeType==1 && tagName=="a"){
             return process_container(element,level,"");
         } else if (element.nodeType==3){
@@ -101,7 +134,7 @@ function parseDocument(element) {
             return "";
         }
     }
-    return flatten_node(element,0).trim();
+    return flatten_node(element,0).replace(/^\n+|\n+$/g, "");
 }
 
 async function main(){
