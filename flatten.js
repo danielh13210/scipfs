@@ -1,6 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { text } from 'stream/consumers';
 
+const clearance_strings=[null,"UNRESTRICTED","RESTRICTED","CONFIDENTIAL","SECRET","TOP-SECRET","COSMIC TOP-SECRET"];
 function filter_modules(html){
     const license_matcher=/\[\[include (?::[^\]]*:)component:license-box.*\]\].*?\[\[include (?::[^\]]*:)component:license-box-end\]\]/g;
     html=html.replaceAll(license_matcher,""); // immersivity requires removing this - copyright still belongs to the authors!
@@ -25,6 +26,19 @@ function filter_modules(html){
             switch(module_id){
                 case "component:object-warning-box-source":
                     return "<strong>"+args["text-top"]+"</strong><br>"+args["text-bottom"]+"<br>"+args["object-number"];
+                case "component:anomaly-class-bar-source":
+                    let topleft="ITEM#: "+args["item-number"];
+                    let clearance_string=clearance_strings[Number(args["clearance"])]
+                    let result=topleft+' '.repeat(50-topleft.length)+"LEVEL"+args["clearance"]+"\n"+' '.repeat(50)+clearance_string+"\n";
+                    let containment_class=args["container-class"].toUpperCase();
+                    result+="CONTAINMENT CLASS: "+' '.repeat(6)+"DISRUPTION CLASS:\n"+containment_class+' '.repeat(25-containment_class.length)+args['disruption-class'].toUpperCase()+'\n';
+                    if(containment_class=="ESOTERIC"){
+                        let secondary_class=args['secondary-class'].toUpperCase();
+                      	result+="SECONDARY CLASS: "+' '.repeat(8)+"RISK CLASS:\n"+secondary_class+' '.repeat(25-secondary_class.length)+args['risk-class'].toUpperCase();
+                    } else {
+                        result+=' '.repeat(25)+"RISK CLASS:\n"+' '.repeat(25)+args['risk-class'].toUpperCase();
+                    }
+                    return result;
             }
         }
         return "";
