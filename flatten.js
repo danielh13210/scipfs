@@ -86,7 +86,7 @@ function parseDocument(element) {
         } else if (element.nodeType==1 && tagName=="sub"){
             return "<sub>"+process_container(element,level,"")+"</sub>";
         } else if (element.nodeType==1 && (tagName=="ol"||tagName=="ul")){
-            return process_container(element,level);
+            return process_container(element,level,"\n\n");
         } else if (element.nodeType==1 && tagName=="li"){
             if(element.parentElement.tagName.toLowerCase()=="ol"){
                 return element.getAttribute("data-id")+". "+process_container(element,level,"\n");
