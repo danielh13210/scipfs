@@ -17,7 +17,7 @@ services:
       - apparmor:unconfined
     volumes:
       - type: bind
-        source: ${MOUNT_POINT}
+        source: ${MOUNT_POINT:?}
         target: /mnt/scipnet
         bind:
           propagation: rshared
