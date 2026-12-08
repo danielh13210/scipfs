@@ -1,0 +1,7 @@
+db/
+LICENSE
+node_modules/
+redis-cache/
+venv/
+.dockerignore
+docker-compose.yml

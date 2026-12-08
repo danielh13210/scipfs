@@ -1,0 +1,25 @@
+include:
+  - redis-cache/docker-compose.yml
+
+services:
+  scipnet-fuse:
+    image: scipnet-fuse
+    build: .
+    restart: unless-stopped
+    environment:
+      - REDIS_URI=redis://redis
+    env_file:
+      - ${CONFIG_FILE:?}
+    command: [ "python3","fuse-server.py","/mnt/scipnet" ]
+    devices:
+      - /dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - type: bind
+        source: ${MOUNT_POINT:?}
+        target: /mnt/scipnet
+        bind:
+          propagation: rshared
