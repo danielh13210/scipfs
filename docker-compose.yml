@@ -10,7 +10,7 @@ services:
       - REDIS_URI=redis://redis
     env_file:
       - ${CONFIG_FILE:?}
-    command: [ "python3","fuse-server.py","/mnt/scipnet" ]
+    command: [ "python3","fuse-server.py","/mnt/scipnet","${COMPOSE_PROJECT_NAME:?}" ]
     devices:
       - /dev/fuse
     cap_add:
