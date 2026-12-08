@@ -4,3 +4,4 @@ scp-cleanfetch/target/
 node_modules/
 db/
 .vscode/
+config/

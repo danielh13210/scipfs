@@ -4,10 +4,11 @@ include:
 services:
   scipnet-fuse:
     build: .
-    container_name: scipnet-fuse
     restart: unless-stopped
     environment:
       - REDIS_URI=redis://redis
+    env_file:
+      - {CONFIG_FILE:?}
     command: [ "python3","fuse-server.py","/mnt/scipnet" ]
     devices:
       - /dev/fuse
