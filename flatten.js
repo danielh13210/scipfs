@@ -128,6 +128,8 @@ function parseDocument(element) {
             return result;
         } else if (element.nodeType==1 && tagName=="a"){
             return process_container(element,level,"");
+        } else if (element.nodeType==1 && tagName.match(/^h\d+$/)) {
+            return "#".repeat(tagName.slice(1))+" "+process_container(element,level,"");
         } else if (element.nodeType==3){
             return element.textContent;
         } else {
