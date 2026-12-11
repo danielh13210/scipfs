@@ -1,0 +1,15 @@
+#!/bin/bash
+set -o pipefail
+cd $(dirname $0)
+cookie_jar=/tmp/wikidot-ajax-live
+html=$(curl $BASE_URL/$1 -b "$cookie_jar" -c "$cookie_jar")
+page_id=$(echo "$html" | grep -P -o "WIKIREQUEST.info.pageId\s*=\s*\K\d+")
+wikidot_token7=$(grep -Po "^scp-wiki.wikidot.com\s+(?:TRUE|FALSE)\s+[^\s]+\s+(?:TRUE|FALSE)\s+\d+\s+wikidot_token7\s+\K.*" "$cookie_jar")
+ftml="$(curl -b "$cookie_jar" -d "page_id=$page_id&moduleName=viewsource%2FViewSourceModule&callbackIndex=0&wikidot_token7=$wikidot_token7" $BASE_URL/ajax-module-connector.php | jq -er 'select(.status == "ok") | .body' | node ../wikidot-ajax-live/get_ftml.js)"
+ERROR_FTML=$?
+echo "$ftml" | ../scp-cleanfetch/target/debug/scp-cleanfetch stdin | head -n -1
+creation_date=$(curl -b "$cookie_jar" -d "page_id=$page_id&moduleName=history%2FPageRevisionListModule&callbackIndex=0&wikidot_token7=$wikidot_token7&page=1&perpage=2147483647" $BASE_URL/ajax-module-connector.php | jq -er 'select(.status == "ok") | .body' | node ../wikidot-ajax-live/creationdate.js) # 32 bit signed integer limit for all content
+ERROR_CREATION_DATE=$?
+echo "..CREATION: $creation_date"
+[ $ERROR_FTML -eq 0 ] && [ $ERROR_CREATION_DATE -eq 0 ]
+exit $?

@@ -22,7 +22,7 @@ RUN mkdir -p /app /app/scp-cleanfetch/target/debug/
 WORKDIR /app
 COPY requirements.txt .
 RUN pip3 install -r requirements.txt
-RUN apt-get update && apt-get install --no-install-recommends -y libfuse2t64 fuse3 ncat && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install --no-install-recommends -y libfuse2t64 fuse3 ncat curl jq && apt-get clean && rm -rf /var/lib/apt/lists/*
 COPY --from=node-setup /usr/local/bin/node /usr/local/bin/node
 COPY --from=codebase-prep /app .
 COPY --from=cleanfetch-build /build/target/debug/scp-cleanfetch ./scp-cleanfetch/target/debug/
