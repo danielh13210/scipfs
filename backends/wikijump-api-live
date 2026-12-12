@@ -1,10 +1,10 @@
 #!/bin/bash
 cd $(dirname $0)
 html="$(curl $BASE_URL/$1)"
-site_id=$(echo "$html" | grep -Po "site_id:\s*\K\d+" | head -n 1)
-page_id=$(echo "$html" | grep -Po "page_id:\s*\K\d+" | head -n 1)
-parsed="$(echo "$html" | node ../wikijump-api-live/parse.js)"
-echo "$parsed" | ../scp-cleanfetch/target/debug/scp-cleanfetch stdin | head -n -1
-echo "$parsed" | tail -n 1
+site_id=$(printf "%s" "$html" | grep -Po "site_id:\s*\K\d+" | head -n 1)
+page_id=$(printf "%s" "$html" | grep -Po "page_id:\s*\K\d+" | head -n 1)
+parsed="$(printf "%s" "$html" | node ../wikijump-api-live/parse.js)"
+printf "%s" "$parsed" | ../scp-cleanfetch/target/debug/scp-cleanfetch stdin | head -n -1
+printf "%s" "$parsed" | tail -n 1
 #creationdate=$(curl -X POST -d "{\"siteId\":$site_id,\"pageId\":$page_id}" -H "Referer: $BASE_URL/$1" -H "Origin: $BASE_URL" $BASE_URL/?/history | jq -r .data | node ../wikijump-api-live/creationdate.js)
 #echo "..CREATION: $creationdate"
