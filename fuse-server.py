@@ -16,7 +16,7 @@ oft={}
 
 def expand_series(series):
     ch1=series[0]
-    if ch1=='0' and not json_config['always_numbered_series_suffix']:
+    if ch1=='0' and not json_config.get('always_numbered_series_suffix',False):
         return 'scp-series'
     series_vpath='lost-scp-series' if ch1=='L' else f'scp-series-{int(ch1)+1}'
     return series_vpath
