@@ -15,6 +15,8 @@ json_config=json.load(config_file)
 oft={}
 
 def expand_series(series):
+    if "additional_series" in json_config and series in json_config["additional_series"]:
+        return json_config["additional_series"][series]
     ch1=series[0]
     if ch1=='0' and not json_config.get('always_numbered_series_suffix',False):
         return 'scp-series'
@@ -81,19 +83,16 @@ class SCPDatabaseFilesystem(Operations):
                 'st_atime': 0
             }
         elif os.path.dirname(path)=='/':
-            if (filename:=os.path.basename(path))[1:]=="XXX":
-                if filename[0] not in [str(n) for n in range(0,10)] and filename[0]!='L':
-                    raise FuseOSError(errno.ENOENT)
-                return {
-                    'st_mode': S_IFDIR | 0o555,  # It's a directory, rwxr-xr-x permissions
-                    'st_nlink': 2,
-                    'st_size': 4096,
-                    'st_ctime': 0,
-                    'st_mtime': 0,
-                    'st_atime': 0
-                }
-            else:
+            if os.path.basename(path) not in self.readdir('/',None):
                 raise FuseOSError(errno.ENOENT)
+            return {
+                'st_mode': S_IFDIR | 0o555,  # It's a directory, rwxr-xr-x permissions
+                'st_nlink': 2,
+                'st_size': 4096,
+                'st_ctime': 0,
+                'st_mtime': 0,
+                'st_atime': 0
+            }
         elif os.path.basename(path)[:-4] in all_entities_in_series(expand_series(os.path.basename(os.path.dirname(path)))):
             return {
                 'st_mode': S_IFREG | 0o444,  # It's a file, rwxr-xr-x permissions
@@ -113,6 +112,7 @@ class SCPDatabaseFilesystem(Operations):
             for i in range(0, 10):
                 yield f"{i}XXX"
             yield "LXXX"
+            yield from json_config.get("additional_series",{})
         else:
             series_vpath=expand_series(os.path.basename(path))
             for entity in all_entities_in_series(series_vpath):
