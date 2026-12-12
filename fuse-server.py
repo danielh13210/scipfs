@@ -8,11 +8,16 @@ from fuse import FUSE, FuseOSError, Operations
 import time
 import redis
 import subprocess
+import json
 
+config_file=open(os.environ['JSON_CONFIG'],'r')
+json_config=json.load(config_file)
 oft={}
 
 def expand_series(series):
     ch1=series[0]
+    if ch1=='0' and not json_config['always_numbered_series_suffix']:
+        return 'scp-series'
     series_vpath='lost-scp-series' if ch1=='L' else f'scp-series-{int(ch1)+1}'
     return series_vpath
 

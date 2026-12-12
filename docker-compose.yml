@@ -8,6 +8,7 @@ services:
     restart: unless-stopped
     environment:
       - REDIS_URI=redis://redis
+      - JSON_CONFIG=${JSON_CONFIG_FILE:?}
     env_file:
       - ${CONFIG_FILE:?}
     command: [ "python3","fuse-server.py","/mnt/scipnet","${COMPOSE_PROJECT_NAME:?}" ]
@@ -23,3 +24,4 @@ services:
         target: /mnt/scipnet
         bind:
           propagation: rshared
+      - ${CONFIG_SOURCE}:/app/config/:ro
