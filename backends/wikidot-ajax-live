@@ -4,7 +4,8 @@ cd $(dirname $0)
 cookie_jar=/tmp/wikidot-ajax-live
 html=$(curl $BASE_URL/$1 -b "$cookie_jar" -c "$cookie_jar")
 page_id=$(printf "%s" "$html" | grep -P -o "WIKIREQUEST.info.pageId\s*=\s*\K\d+")
-wikidot_token7=$(grep -Po "^scp-wiki.wikidot.com\s+(?:TRUE|FALSE)\s+[^\s]+\s+(?:TRUE|FALSE)\s+\d+\s+wikidot_token7\s+\K.*" "$cookie_jar")
+domain=$(echo "$BASE_URL" | grep -Po "https?://\K[A-Za-z0-9.-][A-Za-z0-9.-]*[A-Za-z0-9.]?")
+wikidot_token7=$(grep -Po "^$domain\s+(?:TRUE|FALSE)\s+[^\s]+\s+(?:TRUE|FALSE)\s+\d+\s+wikidot_token7\s+\K.*" "$cookie_jar")
 ftml="$(curl -b "$cookie_jar" -d "page_id=$page_id&moduleName=viewsource%2FViewSourceModule&callbackIndex=0&wikidot_token7=$wikidot_token7" $BASE_URL/ajax-module-connector.php | jq -er 'select(.status == "ok") | .body' | node ../wikidot-ajax-live/get_ftml.js)"
 ERROR_FTML=$?
 printf "%s" "$ftml" | ../scp-cleanfetch/target/debug/scp-cleanfetch stdin | head -n -1

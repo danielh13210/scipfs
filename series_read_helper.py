@@ -4,6 +4,7 @@ import requests
 import redis
 from lxml import html
 from urllib.parse import urlparse
+BASE_URL=os.environ.get('BASE_URL',"")
 
 this_dir=os.path.dirname(__file__)
 
@@ -15,7 +16,7 @@ def get_vpath(link_node):
 def get_entities_in_series(series,redis_conn):
     # transparent cache
     series_vpath=series.lower()
-    resp=requests.get(f'https://scp-wiki.wikidot.com/{series_vpath}')
+    resp=requests.get(f'{BASE_URL}/{series_vpath}')
     d=html.document_fromstring(resp.text)
     series_list=d.xpath('//div[@id="page-content"]/div[contains(@class,"content-panel")]/ul/li/a')
     series_list=[ a.xpath("./text()")[0]+'\x01'+get_vpath(a).lstrip('/') for a in series_list]
