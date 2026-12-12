@@ -4,4 +4,6 @@ node_modules/
 redis-cache/
 venv/
 .dockerignore
+.git/
+.gitignore
 docker-compose.yml
