@@ -1,0 +1,4 @@
+#!/bin/bash
+curl "${BASE_URL}/api/articles/$1" | jq -r .source
+creation=$(curl "${BASE_URL}/api/articles/$1/log?from=0&to=2147483647" | jq -r ".entries[] | select(type == \"object\" and .revNumber == 0).createdAt")
+echo "..CREATION: $creation"
