@@ -47,26 +47,33 @@ def get_document(entity_id,redis_conn):
 def all_entities_in_series(series):
     series=str(series)
     series=series.lower()
-    cached_content=redis_conn.get(f'series-{series}')
-    if cached_content:
+    #cached_content=redis_conn.get(f'series-{series}')
+    if redis_conn.exists(f'series-{series}'):
         ttl=redis_conn.ttl(f'series-{series}')
         if ttl<=600:
             could_lock=redis_conn.set(f'series-{series}.renewing','',nx=True,ex=30)
             if could_lock:
                 subprocess.Popen(["python3","series_read_helper.py",series],stdout=subprocess.DEVNULL)
-        out=cached_content.decode('utf-8')
-        return dict([ a.split('\x01') for a in out.split('\0')])
+        keys=redis_conn.hkeys(f"series-{series}")
     else:
         could_lock=redis_conn.set(f'series-{series}.renewing','',nx=True,ex=30)
         if could_lock:
             out=subprocess.check_output(["python3","series_read_helper.py",series],text=True)
-            return dict([ a.split('\x01') for a in out.split('\0')])
+            keys=json.loads(out)
         else:
             while redis_conn.get(f'series-{series}.renewing') is not None:
                 time.sleep(0.2)
-            cached_content=redis_conn.get(f'series-{series}')
-            out=cached_content.decode()
-            return dict([ a.split('\x01') for a in out.split('\0')])
+            keys=redis_conn.hkeys(f'series-{series}')
+    keys=list(map(lambda o:o.decode('utf-8'),keys))
+    return keys
+
+def get_vpath_for_entity(series,name):
+    return redis_conn.hget(f'series-{series}',name).decode('utf-8')
+
+def entity_exists(series,name):
+    if not redis_conn.exists(f'series-{series}'):
+        return name in all_entities_in_series(series)
+    return redis_conn.hexists(f'series-{series}',name)
 
 class SCPDatabaseFilesystem(Operations):
     def __init__(self,redis_conn):
@@ -93,7 +100,7 @@ class SCPDatabaseFilesystem(Operations):
                 'st_mtime': 0,
                 'st_atime': 0
             }
-        elif os.path.basename(path)[:-4] in all_entities_in_series(expand_series(os.path.basename(os.path.dirname(path)))):
+        elif entity_exists(expand_series(os.path.basename(os.path.dirname(path))),os.path.basename(path)[:-4]):
             return {
                 'st_mode': S_IFREG | 0o444,  # It's a file, rwxr-xr-x permissions
                 'st_nlink': 1,
@@ -123,12 +130,12 @@ class SCPDatabaseFilesystem(Operations):
         reader_id=0
         while reader_id == 0 or reader_id in oft:
           reader_id=randbits(64)
-        oft[reader_id]=file_name
+        series=expand_series(os.path.basename(os.path.dirname(path)))
+        oft[reader_id]=get_vpath_for_entity(series,file_name[:-4])
         return reader_id
 
     def read(self, path, size, offset, fh):
-        series_vpath=expand_series(os.path.basename(os.path.dirname(path)))
-        vpath=all_entities_in_series(series_vpath)[oft[fh][:-4]]
+        vpath=oft[fh][:-4]
         return get_document(vpath,self._redis_conn).encode('utf-8')[offset:offset+size]
 
     def release(self, _, fh):
