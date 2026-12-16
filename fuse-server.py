@@ -64,7 +64,7 @@ def all_entities_in_series(series):
             while redis_conn.get(f'series-{series}.renewing') is not None:
                 time.sleep(0.2)
             keys=redis_conn.hkeys(f'series-{series}')
-    keys=list(map(lambda o:o.decode('utf-8'),keys))
+    keys=list(map(lambda o:o.decode('utf-8') if isinstance(o,bytes) else o,keys))
     return keys
 
 def get_vpath_for_entity(series,name):
