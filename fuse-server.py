@@ -135,7 +135,7 @@ class SCPDatabaseFilesystem(Operations):
         return reader_id
 
     def read(self, path, size, offset, fh):
-        vpath=oft[fh][:-4]
+        vpath=oft[fh]
         return get_document(vpath,self._redis_conn).encode('utf-8')[offset:offset+size]
 
     def release(self, _, fh):
