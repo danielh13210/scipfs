@@ -1,4 +1,4 @@
 services:
   redis:
-    image: redis:7.2
+    image: redis:8
     restart: unless-stopped
