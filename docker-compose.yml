@@ -9,6 +9,7 @@ services:
     environment:
       - REDIS_URI=redis://redis
       - JSON_CONFIG=${JSON_CONFIG_FILE:?}
+      - SELINUX_CONTEXT=${SELINUX_CONTEXT:-}
     env_file:
       - ${CONFIG_FILE:?}
     command: [ "python3","fuse-server.py","/mnt/scipnet","${COMPOSE_PROJECT_NAME:?}" ]

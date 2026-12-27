@@ -9,6 +9,7 @@ import time
 import redis
 import subprocess
 import json
+from selinux_fuse_helper import mount_fuse
 
 config_file=open(os.environ['JSON_CONFIG'],'r')
 json_config=json.load(config_file)
@@ -148,4 +149,10 @@ if __name__ == '__main__':
     mountpoint = sys.argv[1]
     redis_addr=os.environ['REDIS_URI']
     redis_conn=redis.Redis.from_url(redis_addr)
-    FUSE(SCPDatabaseFilesystem(redis_conn), mountpoint, nothreads=False, foreground=True, allow_other=True, direct_io=True, fsname=sys.argv[2], subtype="scp_foundation")
+    fuse_fd = mount_fuse(
+        source=sys.argv[2],
+        mountpoint=mountpoint,
+        subtype="scp_foundation",
+        selinux_context=os.environ.get("SELINUX_CONTEXT") or None
+    )
+    FUSE(SCPDatabaseFilesystem(redis_conn), f'/dev/fd/{fuse_fd}', foreground=True, direct_io=True)
