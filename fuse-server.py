@@ -155,4 +155,4 @@ if __name__ == '__main__':
         subtype="scp_foundation",
         selinux_context=os.environ.get("SELINUX_CONTEXT") or None
     )
-    FUSE(SCPDatabaseFilesystem(redis_conn), f'/dev/fd/{fuse_fd}', foreground=True, direct_io=True)
+    FUSE(SCPDatabaseFilesystem(redis_conn), f'/dev/fd/{fuse_fd}', foreground=True, direct_io=True, nothreads=sys.gettrace() is not None or (hasattr(sys, "monitoring") and sys.monitoring.get_tool(sys.monitoring.DEBUGGER_ID) is not None))
