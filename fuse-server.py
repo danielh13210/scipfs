@@ -4,9 +4,11 @@ import sys
 import errno
 from stat import S_IFDIR, S_IFREG
 from time import time
-from fuse import FUSE, FuseOSError, Operations
+from fuse import FUSE, FuseOSError, Operations, fuse_get_context
+from permissions import verify_access
 import time
 import redis
+from redis.commands.json.path import Path
 import subprocess
 import json
 from selinux_fuse_helper import mount_fuse
@@ -76,6 +78,13 @@ def entity_exists(series,name):
         return name in all_entities_in_series(series)
     return redis_conn.hexists(f'series-{series}',name)
 
+def ensure_security_loaded():
+    if not redis_conn.exists('security'):
+        securityfile=open(os.environ.get('USER_CONFIG'),'r')
+        jsondata=json.load(securityfile)
+        redis_conn.json().set('security',Path.root_path(),jsondata)
+        securityfile.close()
+
 class SCPDatabaseFilesystem(Operations):
     def __init__(self,redis_conn):
         self._redis_conn=redis_conn
@@ -128,11 +137,20 @@ class SCPDatabaseFilesystem(Operations):
     def open(self, path, flags):
         from secrets import randbits
         file_name=os.path.basename(path)
+        series=expand_series(os.path.basename(os.path.dirname(path)))
+        vpath=get_vpath_for_entity(series,file_name[:-4])
+        uid, _gid, pid=fuse_get_context()
+        ensure_security_loaded()
+        if not redis_conn.json().type("security",f"$.uids.{uid}"):
+          raise FuseOSError(errno.EACCES)
+        user=redis_conn.json().get("security",f"$.uids.{uid}")[0]
+        groups=redis_conn.json().get("security",f"$.permissions.{user}")[0]
+        if not verify_access(vpath,user,groups):
+          raise FuseOSError(errno.EACCES)
         reader_id=0
         while reader_id == 0 or reader_id in oft:
           reader_id=randbits(64)
-        series=expand_series(os.path.basename(os.path.dirname(path)))
-        oft[reader_id]=get_vpath_for_entity(series,file_name[:-4])
+        oft[reader_id]=vpath
         return reader_id
 
     def read(self, path, size, offset, fh):
