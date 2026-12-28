@@ -12,6 +12,8 @@ from redis.commands.json.path import Path
 import subprocess
 import json
 from selinux_fuse_helper import mount_fuse
+import signal
+import threading
 
 config_file=open(os.environ['JSON_CONFIG'],'r')
 json_config=json.load(config_file)
@@ -173,4 +175,14 @@ if __name__ == '__main__':
         subtype="scp_foundation",
         selinux_context=os.environ.get("SELINUX_CONTEXT") or None
     )
+
+    def unmount_now():
+        subprocess.run(["umount","-l",mountpoint],check=True)
+    signals = {signal.SIGTERM, signal.SIGINT}
+    signal.pthread_sigmask(signal.SIG_BLOCK, signals)
+    def _watcher():
+        sig = signal.sigwait(signals)
+        unmount_now()
+    threading.Thread(target=_watcher, daemon=True).start()
+
     FUSE(SCPDatabaseFilesystem(redis_conn), f'/dev/fd/{fuse_fd}', foreground=True, direct_io=True, nothreads=sys.gettrace() is not None or (hasattr(sys, "monitoring") and sys.monitoring.get_tool(sys.monitoring.DEBUGGER_ID) is not None))
