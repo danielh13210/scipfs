@@ -2,3 +2,5 @@ requests
 fusepy
 lxml
 redis
+psycopg2-binary
+sqlalchemy

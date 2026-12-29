@@ -14,6 +14,22 @@ import json
 from selinux_fuse_helper import mount_fuse
 import signal
 import threading
+from sqlalchemy import create_engine, text, String, ForeignKey
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+engine=create_engine(os.environ.get("POSTGRES_URI"))
+class _Base(DeclarativeBase):pass
+class User(_Base):
+    __tablename__="uids"
+    uid: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(32), unique=True)
+
+class Permission(_Base):
+    __tablename__="permissions"
+    username: Mapped[str] = mapped_column(ForeignKey("uids.username"), primary_key=True)
+    permission: Mapped[str] = mapped_column(String(100), primary_key=True)
+
+_Base.metadata.create_all(engine)
 
 config_file=open(os.environ['JSON_CONFIG'],'r')
 json_config=json.load(config_file)
@@ -80,12 +96,39 @@ def entity_exists(series,name):
         return name in all_entities_in_series(series)
     return redis_conn.hexists(f'series-{series}',name)
 
-def ensure_security_loaded():
+"""def ensure_security_loaded():
     if not redis_conn.exists('security'):
-        securityfile=open(os.environ.get('USER_CONFIG'),'r')
-        jsondata=json.load(securityfile)
-        redis_conn.json().set('security',Path.root_path(),jsondata)
-        securityfile.close()
+        with engine.connect() as conn:
+            for uid,username in conn.execute(text("SELECT uid, username FROM uids")):
+                redis_conn.json().set("security",f"$.uids.{uid}",username)
+            for username,permission in conn.execute(text("SELECT uid, username FROM uids")):"""
+
+def create_base_structure():
+    if not redis_conn.exists("security"):
+        redis_conn.json().set('security','$',{"uids":{},"permissions":{}})
+
+def get_username(uid):
+    create_base_structure()
+    res = redis_conn.json().get("security", f"$.uids.{uid}")
+    if isinstance(res, list) and len(res) == 1 and isinstance(res[0], str):
+        return res[0] if res[0]!="--null" else None
+    else:
+        with engine.connect() as conn:
+            result=conn.execute(text("SELECT username FROM uids WHERE uid=:uid"),{"uid":uid}).scalar()
+            redis_conn.json().set("security", f"$.uids.{uid}", result if result is not None else "--null")
+            return result
+
+def all_permissions(username):
+    create_base_structure()
+    res = redis_conn.json().get("security", f"$.permissions.{username}")
+    if isinstance(res, list) and len(res) == 1 and isinstance(res[0], list):
+        return res[0]
+    else:
+        with engine.connect() as conn:
+            result=conn.execute(text("SELECT permission FROM permissions WHERE username=:username"),{"username":username}).scalars()
+            result=list(result)
+            redis_conn.json().set("security", f"$.permissions.{username}", result)
+            return result
 
 class SCPDatabaseFilesystem(Operations):
     def __init__(self,redis_conn):
@@ -142,12 +185,10 @@ class SCPDatabaseFilesystem(Operations):
         series=expand_series(os.path.basename(os.path.dirname(path)))
         vpath=get_vpath_for_entity(series,file_name[:-4])
         uid, _gid, pid=fuse_get_context()
-        ensure_security_loaded()
-        if not redis_conn.json().type("security",f"$.uids.{uid}"):
-          raise FuseOSError(errno.EACCES)
-        user=redis_conn.json().get("security",f"$.uids.{uid}")[0]
-        groups=redis_conn.json().get("security",f"$.permissions.{user}")[0]
-        if not verify_access(vpath,user,groups):
+        if not (username:=get_username(uid)):
+           return FuseOSError(errno.EACCES)
+        groups=all_permissions(username)
+        if not verify_access(vpath,username,groups):
           raise FuseOSError(errno.EACCES)
         reader_id=0
         while reader_id == 0 or reader_id in oft:

@@ -8,6 +8,7 @@ services:
     restart: unless-stopped
     environment:
       - REDIS_URI=redis://redis
+      - POSTGRES_URI=postgresql+psycopg2://postgres:scpfoundation@security-manager:5432/postgres
       - JSON_CONFIG=${JSON_CONFIG_FILE:?}
       - SELINUX_CONTEXT=${SELINUX_CONTEXT:-}
     env_file:
@@ -26,3 +27,8 @@ services:
         bind:
           propagation: rshared
       - ${CONFIG_SOURCE}:/app/config/:ro
+
+  security-manager:
+    image: postgres:latest
+    environment:
+      - POSTGRES_PASSWORD=scpfoundation
