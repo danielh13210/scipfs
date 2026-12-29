@@ -186,7 +186,7 @@ class SCPDatabaseFilesystem(Operations):
         vpath=get_vpath_for_entity(series,file_name[:-4])
         uid, _gid, pid=fuse_get_context()
         if not (username:=get_username(uid)):
-           return FuseOSError(errno.EACCES)
+           raise FuseOSError(errno.EACCES)
         groups=all_permissions(username)
         if not verify_access(vpath,username,groups):
           raise FuseOSError(errno.EACCES)
