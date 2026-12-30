@@ -210,7 +210,7 @@ class SCPDatabaseFilesystem(Operations):
         vpath=get_vpath_for_entity(series,file_name[:-4],self._redis_conn)
         uid, _gid, pid=fuse_get_context()
         if not (username:=get_username(uid,self._redis_conn)):
-           return FuseOSError(errno.EACCES)
+             raise FuseOSError(errno.EACCES)
         groups=all_permissions(username,self._redis_conn)
         clearance=get_clearance(username,self._redis_conn)
         if not verify_access(vpath,username,groups,clearance,self._redis_conn):
