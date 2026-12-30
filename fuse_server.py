@@ -29,6 +29,16 @@ class Permission(_Base):
     username: Mapped[str] = mapped_column(ForeignKey("uids.username"), primary_key=True)
     permission: Mapped[str] = mapped_column(String(100), primary_key=True)
 
+class Clearance(_Base):
+    __tablename__="clearances"
+    username: Mapped[str] = mapped_column(ForeignKey("uids.username"), primary_key=True)
+    clearance: Mapped[int] = mapped_column()
+
+class AccessExpression(_Base):
+    __tablename__="access_expressions"
+    vpath: Mapped[str] = mapped_column(primary_key=True)
+    access_expression: Mapped[str] = mapped_column(String(2000))
+
 _Base.metadata.create_all(engine)
 
 config_file=open(os.environ['JSON_CONFIG'],'r')
@@ -65,7 +75,7 @@ def get_document(entity_id,redis_conn):
             cached_content=redis_conn.get(entity_id)
             return cached_content.decode()
 
-def all_entities_in_series(series):
+def all_entities_in_series(series,redis_conn):
     series=str(series)
     series=series.lower()
     #cached_content=redis_conn.get(f'series-{series}')
@@ -88,13 +98,15 @@ def all_entities_in_series(series):
     keys=list(map(lambda o:o.decode('utf-8') if isinstance(o,bytes) else o,keys))
     return keys
 
-def get_vpath_for_entity(series,name):
+def get_vpath_for_entity(series,name,redis_conn):
     return redis_conn.hget(f'series-{series}',name).decode('utf-8')
 
-def entity_exists(series,name):
+def entity_exists(series,name,redis_conn):
     if not redis_conn.exists(f'series-{series}'):
-        return name in all_entities_in_series(series)
+        return name in all_entities_in_series(series,redis_conn)
     return redis_conn.hexists(f'series-{series}',name)
+
+
 
 """def ensure_security_loaded():
     if not redis_conn.exists('security'):
@@ -103,12 +115,12 @@ def entity_exists(series,name):
                 redis_conn.json().set("security",f"$.uids.{uid}",username)
             for username,permission in conn.execute(text("SELECT uid, username FROM uids")):"""
 
-def create_base_structure():
+def create_base_structure(redis_conn):
     if not redis_conn.exists("security"):
-        redis_conn.json().set('security','$',{"uids":{},"permissions":{}})
+        redis_conn.json().set('security','$',{"uids":{},"permissions":{},"clearances":{},"access_expressions":{}})
 
-def get_username(uid):
-    create_base_structure()
+def get_username(uid,redis_conn):
+    create_base_structure(redis_conn)
     res = redis_conn.json().get("security", f"$.uids.{uid}")
     if isinstance(res, list) and len(res) == 1 and isinstance(res[0], str):
         return res[0] if res[0]!="--null" else None
@@ -118,8 +130,20 @@ def get_username(uid):
             redis_conn.json().set("security", f"$.uids.{uid}", result if result is not None else "--null")
             return result
 
-def all_permissions(username):
-    create_base_structure()
+def get_clearance(username,redis_conn):
+    create_base_structure(redis_conn)
+    res = redis_conn.json().get("security", f"$.clearances.{username}")
+    if isinstance(res, list) and len(res) == 1 and isinstance(res[0], int):
+        return res[0]
+    else:
+        with engine.connect() as conn:
+            result=conn.execute(text("SELECT clearance FROM clearances WHERE username=:username"),{"username":username}).scalar()
+            if result is None: raise NameError(f"Username not found: {username}")
+            redis_conn.json().set("security", f"$.clearances.{username}", result)
+            return result
+
+def all_permissions(username,redis_conn):
+    create_base_structure(redis_conn)
     res = redis_conn.json().get("security", f"$.permissions.{username}")
     if isinstance(res, list) and len(res) == 1 and isinstance(res[0], list):
         return res[0]
@@ -155,7 +179,7 @@ class SCPDatabaseFilesystem(Operations):
                 'st_mtime': 0,
                 'st_atime': 0
             }
-        elif entity_exists(expand_series(os.path.basename(os.path.dirname(path))),os.path.basename(path)[:-4]):
+        elif entity_exists(expand_series(os.path.basename(os.path.dirname(path))),os.path.basename(path)[:-4],self._redis_conn):
             return {
                 'st_mode': S_IFREG | 0o444,  # It's a file, rwxr-xr-x permissions
                 'st_nlink': 1,
@@ -177,18 +201,19 @@ class SCPDatabaseFilesystem(Operations):
             yield from json_config.get("additional_series",{})
         else:
             series_vpath=expand_series(os.path.basename(path))
-            for entity in all_entities_in_series(series_vpath):
+            for entity in all_entities_in_series(series_vpath,self._redis_conn):
                 yield entity+'.scp' # add extension
     def open(self, path, flags):
         from secrets import randbits
         file_name=os.path.basename(path)
         series=expand_series(os.path.basename(os.path.dirname(path)))
-        vpath=get_vpath_for_entity(series,file_name[:-4])
+        vpath=get_vpath_for_entity(series,file_name[:-4],self._redis_conn)
         uid, _gid, pid=fuse_get_context()
-        if not (username:=get_username(uid)):
+        if not (username:=get_username(uid,self._redis_conn)):
            return FuseOSError(errno.EACCES)
-        groups=all_permissions(username)
-        if not verify_access(vpath,username,groups):
+        groups=all_permissions(username,self._redis_conn)
+        clearance=get_clearance(username,self._redis_conn)
+        if not verify_access(vpath,username,groups,clearance,self._redis_conn):
           raise FuseOSError(errno.EACCES)
         reader_id=0
         while reader_id == 0 or reader_id in oft:
