@@ -223,6 +223,13 @@ class SCPDatabaseFilesystem(Operations):
 
     def read(self, path, size, offset, fh):
         vpath=oft[fh]
+        uid, _gid, pid=fuse_get_context()
+        if not (username:=get_username(uid,self._redis_conn)):
+             raise FuseOSError(errno.EACCES)
+        groups=all_permissions(username,self._redis_conn)
+        clearance=get_clearance(username,self._redis_conn)
+        if not verify_access(vpath,username,groups,clearance,self._redis_conn):
+          raise FuseOSError(errno.EACCES)
         return get_document(vpath,self._redis_conn).encode('utf-8')[offset:offset+size]
 
     def release(self, _, fh):
